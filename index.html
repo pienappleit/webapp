@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LibriConnect (LICO) - Digital Library</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        lico: {
+                            purple: '#4A148C', lightPurple: '#7B1FA2', pink: '#E91E63', lightPink: '#F06292',
+                            dark: '#121212', cardDark: '#1E1E1E', white: '#FFFFFF', bgLight: '#F3F4F6'
+                        }
+                    },
+                    fontFamily: { sans: ['Poppins', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Poppins', sans-serif; overflow-x: hidden; }
+        #navbar-iframe { display: none !important; }
+        .bg-photo-overlay { display: none !important; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #E91E63; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4A148C; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .hide { display: none !important; }
+        .modal-overlay { background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); }
+    </style>
+</head>
+<body class="bg-lico-bgLight text-gray-800 transition-colors duration-300 dark:bg-lico-dark dark:text-gray-200">
+
+    <script>
+        const IS_PREVIEW = true; 
+
+        // --- SISTEM PENYIMPANAN LOKAL (MENCEGAH DATA HILANG) ---
+        function loadData(key, defaultData) {
+            const stored = localStorage.getItem('LICO_' + key);
+            return stored ? JSON.parse(stored) : defaultData;
+        }
+        function saveData(key, data) {
+            localStorage.setItem('LICO_' + key, JSON.stringify(data));
+        }
+
+        let DUMMY_USERS = loadData('USERS', [
+            { id: 1, nama: "Ghina Karima R.A", email: "admin@lico.com", password: "pustakawan", role: "pustakawan", foto: "Lico.jpg", total_pinjam: 0, is_online: false }
+        ]);
+
+        let defaultBooks = [
+            { id: "B001", judul: "The Art of Programming", penulis: "John Doe", tahun: "2023", kategori: "Teknologi", sinopsis: "Buku panduan lengkap tentang seni pemrograman dan algoritma komputasi modern.", cover: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300&h=400&fit=crop", stok: 5, dipinjam: 2, rating: 4.8, dibaca: 350, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B002", judul: "Digital Marketing 101", penulis: "Jane Smith", tahun: "2022", kategori: "Bisnis", sinopsis: "Strategi pemasaran di era digital yang efektif untuk menjangkau audiens global.", cover: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=300&h=400&fit=crop", stok: 3, dipinjam: 0, rating: 4.5, dibaca: 120, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B003", judul: "Mindfulness Living", penulis: "Budi S.", tahun: "2024", kategori: "Psikologi", sinopsis: "Cara hidup tenang, damai, dan mengelola stres di dunia yang serba cepat.", cover: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=300&h=400&fit=crop", stok: 10, dipinjam: 5, rating: 4.9, dibaca: 500, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B004", judul: "Naruto: Character Official data Book", penulis: "Mashashi Kishimoto", tahun: "2017", kategori: "Manga", sinopsis: "The secret scroll of fighting. Ensiklopedia lengkap karakter dan jutsu dari dunia ninja.", cover: "https://tse2.mm.bing.net/th?id=OIP.zQCauukAIdvOBAdeVJk5IwHaLO", stok: 7, dipinjam: 1, rating: 5.0, dibaca: 850, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B005", judul: "Blue Lock Vol.8", penulis: "Muneyuki Kaneshiro", tahun: "2023", kategori: "Manga", sinopsis: "Kelanjutan dari program pelatihan striker sepak bola paling egois dan revolusioner di Jepang.", cover: "https://tse2.mm.bing.net/th?id=OIP.PLDWNMJRXRWnzr7W8WwTsj92-2pZqAAA", stok: 15, dipinjam: 10, rating: 4.9, dibaca: 600, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B006", judul: "Atomic Habits", penulis: "James Clear", tahun: "2018", kategori: "Pengembangan Diri", sinopsis: "Perubahan kecil yang memberikan hasil luar biasa dalam membangun kebiasaan baik.", cover: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=300&h=400&fit=crop", stok: 12, dipinjam: 4, rating: 4.8, dibaca: 410, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B007", judul: "Sapiens", penulis: "Yuval Noah Harari", tahun: "2011", kategori: "Sejarah", sinopsis: "Sejarah singkat umat manusia dari zaman batu hingga abad ke-21.", cover: "https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=400&fit=crop", stok: 8, dipinjam: 6, rating: 4.7, dibaca: 300, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B008", judul: "The Psychology of Money", penulis: "Morgan Housel", tahun: "2020", kategori: "Keuangan", sinopsis: "Pelajaran abadi mengenai kekayaan, ketamakan, dan kebahagiaan finansial.", cover: "https://images.unsplash.com/photo-1579621970588-a35d0e7ab9b6?w=300&h=400&fit=crop", stok: 20, dipinjam: 2, rating: 4.6, dibaca: 200, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B009", judul: "1984", penulis: "George Orwell", tahun: "1949", kategori: "Fiksi", sinopsis: "Novel distopia klasik tentang pengawasan pemerintah yang ekstrim.", cover: "https://images.unsplash.com/photo-1555448248-2571daf6344b?w=300&h=400&fit=crop", stok: 5, dipinjam: 1, rating: 4.9, dibaca: 500, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B010", judul: "Filosofi Teras", penulis: "Henry Manampiring", tahun: "2018", kategori: "Filsafat", sinopsis: "Filsafat Yunani-Romawi kuno untuk mental tangguh masa kini.", cover: "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=300&h=400&fit=crop", stok: 18, dipinjam: 8, rating: 4.8, dibaca: 720, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B011", judul: "Jurnal Tarbiyah: Pendidikan Islam di Era Digital", penulis: "Dosen UIN Antasari", tahun: "2023", kategori: "Jurnal", sinopsis: "Pustaka Karya UIN Antasari: Analisis adaptasi pendidikan Islam terhadap perkembangan teknologi.", cover: "https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=400&fit=crop", stok: 10, dipinjam: 1, rating: 4.7, dibaca: 150, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B012", judul: "Jurnal Syariah: Hukum Ekonomi Syariah", penulis: "Akademisi UIN Antasari", tahun: "2022", kategori: "Jurnal", sinopsis: "Pustaka Karya UIN Antasari: Tinjauan fikih muamalah pada transaksi fintech modern.", cover: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=300&h=400&fit=crop", stok: 10, dipinjam: 0, rating: 4.8, dibaca: 110, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B013", judul: "Jurnal Ushuluddin: Studi Al-Qur'an dan Hadis", penulis: "Peneliti Pustaka Karya", tahun: "2024", kategori: "Jurnal", sinopsis: "Pustaka Karya UIN Antasari: Hermeneutika dan tafsir kontekstual di Indonesia.", cover: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=300&h=400&fit=crop", stok: 15, dipinjam: 2, rating: 4.9, dibaca: 200, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B014", judul: "Jurnal Dakwah: Komunikasi Antar Budaya", penulis: "Fakultas Dakwah UIN", tahun: "2021", kategori: "Jurnal", sinopsis: "Pustaka Karya UIN Antasari: Strategi dakwah kultural di masyarakat majemuk Kalimantan.", cover: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300&h=400&fit=crop", stok: 5, dipinjam: 0, rating: 4.5, dibaca: 90, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B015", judul: "Jurnal Ekonomi Islam: Manajemen Zakat", penulis: "Pusat Studi Zakat UIN", tahun: "2023", kategori: "Jurnal", sinopsis: "Pustaka Karya UIN Antasari: Optimalisasi dana ZIS untuk pemberdayaan ekonomi umat.", cover: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=300&h=400&fit=crop", stok: 8, dipinjam: 3, rating: 4.6, dibaca: 180, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B016", judul: "Bahasa Indonesia Kelas X", penulis: "Kemendikbudristek", tahun: "2021", kategori: "Pendidikan", sinopsis: "Buku Siswa Bahasa Indonesia SMA/MA/SMK/MAK Kelas X Kurikulum Merdeka.", cover: "https://images.unsplash.com/photo-1555448248-2571daf6344b?w=300&h=400&fit=crop", stok: 50, dipinjam: 15, rating: 4.8, dibaca: 1200, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B017", judul: "Matematika Kelas XI", penulis: "Kemendikbudristek", tahun: "2021", kategori: "Pendidikan", sinopsis: "Buku Siswa Matematika Tingkat Lanjut SMA/MA Kelas XI Kurikulum Merdeka.", cover: "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=300&h=400&fit=crop", stok: 45, dipinjam: 20, rating: 4.7, dibaca: 1050, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B018", judul: "Sejarah Indonesia Kelas XII", penulis: "Kemendikbudristek", tahun: "2022", kategori: "Pendidikan", sinopsis: "Buku Siswa Sejarah untuk SMA/MA Kelas XII. Menjelajah masa lalu untuk masa depan.", cover: "https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=400&fit=crop", stok: 30, dipinjam: 12, rating: 4.9, dibaca: 800, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B019", judul: "Ilmu Pengetahuan Alam SMP Kelas VII", penulis: "Kemendikbudristek", tahun: "2021", kategori: "Pendidikan", sinopsis: "Buku Siswa Ilmu Pengetahuan Alam untuk SMP/MTs Kelas VII Kurikulum Merdeka.", cover: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=300&h=400&fit=crop", stok: 60, dipinjam: 25, rating: 4.8, dibaca: 1500, pdf: "https://pdfobject.com/pdf/sample.pdf" },
+            { id: "B020", judul: "Pendidikan Pancasila SD Kelas IV", penulis: "Kemendikbudristek", tahun: "2022", kategori: "Pendidikan", sinopsis: "Buku Panduan Siswa Pendidikan Pancasila dan Kewarganegaraan untuk SD Kelas IV.", cover: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=300&h=400&fit=crop", stok: 40, dipinjam: 18, rating: 4.9, dibaca: 950, pdf: "https://pdfobject.com/pdf/sample.pdf" }
+        ];
+
+        let storedBooks = loadData('BOOKS_V2', null);
+        let DUMMY_BOOKS = storedBooks ? storedBooks : defaultBooks;
+        if(!storedBooks) saveData('BOOKS_V2', defaultBooks);
+
+        let DUMMY_CHATS = loadData('CHATS', [{ pengirim: "Ghina Karima R.A", pesan: "Selamat datang di ruang diskusi LICO!", waktu: "10:00", foto: "Lico.jpg" }]);
+        let HELP_DESK_CHATS = loadData('HELPDESK', []);
+        let DUMMY_BORROWS = loadData('BORROWS', []);
+        let DUMMY_RETURNS = loadData('RETURNS', []);
+
+        let libraryInfo = loadData('LIBINFO', {
+            nama: "LibriConnect Digital Library",
+            deskripsi: "Perpustakaan digital generasi masa depan.",
+            logo: "", by: "Ghina Karima R.A"
+        });
+
+        let pustakawanInfo = loadData('PUSTAKAWANINFO', {
+            deskripsi: "Bertanggung jawab atas manajemen katalog buku digital.",
+            tajuk: "Ghina Karima R.A", by: "Kepala Pustakawan LICO"
+        });
+
+        function syncDB() {
+            saveData('USERS', DUMMY_USERS);
+            saveData('BOOKS_V2', DUMMY_BOOKS);
+            saveData('CHATS', DUMMY_CHATS);
+            saveData('HELPDESK', HELP_DESK_CHATS);
+            saveData('BORROWS', DUMMY_BORROWS);
+            saveData('RETURNS', DUMMY_RETURNS);
+            saveData('LIBINFO', libraryInfo);
+            saveData('PUSTAKAWANINFO', pustakawanInfo);
+        }
+
+        let VIEW_HISTORY = [];
+        let currentUser = null;
+        let chartInstance = null;
+        let currentChatTarget = null;
+
+        // Fungsi Helper Image Fallback
+        function imgFallback(imgEl) {
+            imgEl.onerror = null; 
+            imgEl.src = "https://images.unsplash.com/photo-1520763185298-1b434c919102?w=150&h=150&fit=crop"; // Fallback ke tulip jika Lico.jpg tidak diload server
+        }
+    </script>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed top-5 right-5 z-50 transform transition-transform translate-x-full duration-300">
+        <div id="toast-content" class="bg-lico-purple text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+            <i class="fas fa-info-circle"></i><span id="toast-msg">Notifikasi</span>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PROFIL -->
+    <div id="modal-profil" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+            <button onclick="closeModal('modal-profil')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            <h3 class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-4">Edit Profil</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Nama Tampilan</label>
+                    <input type="text" id="edit-nama" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Upload Foto Profil (Persegi 4:4)</label>
+                    <input type="file" id="edit-foto-file" accept="image/*" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-lico-purple file:text-white">
+                </div>
+                <button onclick="simpanProfil()" class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-2 rounded-lg hover:shadow-lg transition-all">Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INFO BUKU (DETAIL DESKRIPSI POP UP) -->
+    <div id="modal-info-buku" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-2xl p-6 md:p-8 relative flex flex-col md:flex-row gap-6 md:gap-8 items-start">
+            <button onclick="closeModal('modal-info-buku')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500 z-10"><i class="fas fa-times text-2xl"></i></button>
+            <div class="w-full md:w-1/3 shrink-0 flex justify-center">
+                <img id="info-buku-cover" src="" class="w-48 md:w-full max-h-64 md:max-h-80 object-cover rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
+            </div>
+            <div class="w-full md:w-2/3 flex flex-col h-full">
+                <h3 id="info-buku-judul" class="text-2xl font-bold text-gray-800 dark:text-white mb-1 leading-tight pr-6">Judul</h3>
+                <p id="info-buku-penulis" class="text-base text-lico-pink font-semibold mb-3">Penulis</p>
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <span id="info-buku-tahun" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-md text-xs font-bold">Tahun</span>
+                    <span id="info-buku-kategori" class="bg-lico-lightPink/20 text-lico-pink px-3 py-1 rounded-md text-xs font-bold">Kategori</span>
+                </div>
+                <div class="mb-6 flex-1 max-h-40 overflow-y-auto pr-2">
+                    <h4 class="font-bold text-gray-800 dark:text-white text-sm mb-1 border-b pb-1 dark:border-gray-700">Sinopsis</h4>
+                    <p id="info-buku-sinopsis" class="text-sm text-gray-600 dark:text-gray-400 text-justify leading-relaxed">Sinopsis...</p>
+                </div>
+                <div id="info-buku-actions" class="flex gap-3 w-full mt-auto">
+                    <!-- Tombol di-inject di sini via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PERPUSTAKAAN -->
+    <div id="modal-edit-perpus" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+            <button onclick="closeModal('modal-edit-perpus')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            <h3 class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-4">Edit Profil Perpus</h3>
+            <div class="space-y-4">
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Nama Perpustakaan</label><input type="text" id="edit-perpus-nama" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Deskripsi</label><textarea id="edit-perpus-desc" rows="3" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></textarea></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">By (Penulis/Admin)</label><input type="text" id="edit-perpus-by" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Logo Perpustakaan Baru</label><input type="file" id="edit-perpus-logo" accept="image/*" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-lico-purple file:text-white"></div>
+                <button onclick="simpanPerpus()" class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-2 rounded-lg hover:shadow-lg transition-all">Simpan Profil Perpus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PUSTAKAWAN -->
+    <div id="modal-edit-pustakawan" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+            <button onclick="closeModal('modal-edit-pustakawan')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            <h3 class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-4">Edit Profil Pustakawan</h3>
+            <div class="space-y-4">
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Foto Profil Baru</label><input type="file" id="edit-pustakawan-foto" accept="image/*" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-lico-purple file:text-white"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Tajuk (Nama)</label><input type="text" id="edit-pustakawan-nama" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Isi (Deskripsi)</label><textarea id="edit-pustakawan-desc" rows="3" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></textarea></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">By (Role/Status)</label><input type="text" id="edit-pustakawan-by" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <button onclick="simpanProfilPustakawan()" class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-2 rounded-lg hover:shadow-lg transition-all">Simpan Profil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FORM BUKU -->
+    <div id="modal-form-buku" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('modal-form-buku')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            <h3 id="buku-modal-title" class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-4">Tambah Koleksi Buku</h3>
+            <div class="space-y-3">
+                <input type="hidden" id="form-buku-id">
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Link Cover (URL Gambar)</label><input type="text" id="form-buku-cover" placeholder="https://..." class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Judul Buku</label><input type="text" id="form-buku-judul" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink"></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Pengarang</label><input type="text" id="form-buku-penulis" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                    <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Tahun</label><input type="number" id="form-buku-tahun" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                </div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Tagar/Kategori</label><input type="text" id="form-buku-kategori" placeholder="Teknologi, Bisnis..." class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Sinopsis</label><textarea id="form-buku-sinopsis" rows="3" class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></textarea></div>
+                <div><label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Link Buku (PDF URL)</label><input type="text" id="form-buku-pdf" placeholder="https://..." class="w-full px-4 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none"></div>
+                <button onclick="simpanDataBuku()" class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-2 rounded-lg hover:shadow-lg transition-all mt-4">Simpan Koleksi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RATING -->
+    <div id="modal-rating" class="hide fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4 fade-in">
+        <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-sm p-6 relative text-center">
+            <button onclick="closeModal('modal-rating')" class="absolute top-4 right-4 text-gray-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            <h3 class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-2">Beri Rating Buku</h3>
+            <p id="rating-judul" class="text-sm text-gray-500 mb-4 font-bold"></p>
+            <div class="flex justify-center gap-2 mb-6 text-2xl text-gray-300">
+                <i class="fas fa-star hover:text-yellow-400 cursor-pointer" onclick="setRating(1)"></i>
+                <i class="fas fa-star hover:text-yellow-400 cursor-pointer" onclick="setRating(2)"></i>
+                <i class="fas fa-star hover:text-yellow-400 cursor-pointer" onclick="setRating(3)"></i>
+                <i class="fas fa-star hover:text-yellow-400 cursor-pointer" onclick="setRating(4)"></i>
+                <i class="fas fa-star hover:text-yellow-400 cursor-pointer" onclick="setRating(5)"></i>
+            </div>
+            <input type="hidden" id="rating-value" value="0">
+            <button onclick="simpanRating()" class="w-full bg-yellow-400 text-white font-bold py-2 rounded-lg hover:bg-yellow-500 transition-all">Kirim Rating</button>
+        </div>
+    </div>
+
+    <div id="app" class="w-full min-h-screen flex flex-col">
+
+        <!-- LOGIN VIEW -->
+        <div id="view-login" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-lico-purple via-lico-lightPurple to-lico-pink p-4 fade-in">
+            <div class="bg-white dark:bg-lico-cardDark rounded-2xl shadow-2xl w-full max-w-md overflow-hidden p-8 text-center">
+                <div class="flex justify-center mb-4">
+                    <div class="h-24 w-24 rounded-2xl aspect-square bg-gradient-to-tr from-lico-purple to-lico-pink flex items-center justify-center shadow-lg border-4 border-white">
+                        <span class="text-4xl font-bold text-white font-serif">L<span class="text-lico-lightPink">C</span></span>
+                    </div>
+                </div>
+                <h1 class="text-3xl font-bold text-lico-purple dark:text-lico-pink mb-1">LibriConnect</h1>
+                <p class="text-gray-500 text-sm mb-8">Digital Library Workspace</p>
+
+                <form onsubmit="handleLogin(event)" class="space-y-5 text-left">
+                    <div>
+                        <input type="email" id="login-email" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-lico-pink outline-none dark:bg-lico-dark dark:border-gray-700 dark:text-white" placeholder="Masukkan Email Anda">
+                    </div>
+                    <div>
+                        <input type="password" id="login-password" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:border-lico-pink outline-none dark:bg-lico-dark dark:border-gray-700 dark:text-white" placeholder="Password: pustakawan / pemustaka">
+                    </div>
+                    <button type="submit" class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-90 transition-opacity">Masuk ke Perpustakaan</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- MAIN APP VIEW -->
+        <div id="view-main" class="hide min-h-screen flex flex-col bg-gray-50 dark:bg-lico-dark">
+            <!-- Header (Consistent Mobile & PC) -->
+            <header class="bg-white dark:bg-lico-cardDark shadow-md sticky top-0 z-30 transition-colors">
+                <div class="flex items-center justify-between px-4 md:px-8 py-3">
+                    <div class="flex items-center gap-4">
+                        <button class="text-gray-500 hover:text-lico-pink md:hidden" onclick="document.getElementById('sidebar').classList.toggle('-translate-x-full')"><i class="fas fa-bars text-xl"></i></button>
+                        <button id="btn-back" class="hide text-white bg-lico-pink w-8 h-8 rounded-full flex items-center justify-center hover:bg-lico-purple transition-colors shadow-md" onclick="goBack()" title="Kembali Halaman Sebelumnya"><i class="fas fa-arrow-left text-sm"></i></button>
+                        <div class="flex items-center gap-2">
+                            <div class="h-8 w-8 rounded-xl aspect-square bg-gradient-to-tr from-lico-purple to-lico-pink flex items-center justify-center text-white font-bold text-xs">LC</div>
+                            <span class="font-bold text-lg text-lico-purple dark:text-white">LibriConnect</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <button onclick="toggleDarkMode()" class="text-gray-500 hover:text-lico-pink transition-colors"><i class="fas fa-moon text-lg"></i></button>
+                    </div>
+                </div>
+            </header>
+
+            <div class="flex flex-1 overflow-hidden relative">
+                <!-- Sidebar (Unified) -->
+                <aside id="sidebar" class="absolute md:relative w-64 h-full bg-white dark:bg-lico-cardDark shadow-xl flex flex-col transition-transform transform -translate-x-full md:translate-x-0 z-20 shrink-0">
+                    <div class="p-6 border-b dark:border-gray-800 text-center relative group">
+                        <div class="relative inline-block">
+                            <!-- Foto Profil Persegi 4:4 (aspect-square) -->
+                            <img id="sidebar-foto" src="" onerror="imgFallback(this)" class="w-24 h-24 aspect-square object-cover rounded-2xl border-4 border-lico-pink mx-auto shadow-md">
+                            <button onclick="bukaModalProfil()" class="absolute bottom-[-10px] right-[-10px] bg-lico-purple text-white w-8 h-8 rounded-full text-xs shadow-lg hover:scale-110 transition-transform flex items-center justify-center border-2 border-white dark:border-lico-cardDark"><i class="fas fa-pencil-alt"></i></button>
+                        </div>
+                        <h3 id="sidebar-nama" class="font-bold text-lg mt-4 dark:text-white line-clamp-1">Nama User</h3>
+                        <div class="inline-block px-3 py-1 bg-gray-100 dark:bg-gray-800 rounded-full mt-1">
+                            <p class="text-xs text-lico-pink font-semibold capitalize flex items-center gap-1"><i class="fas fa-shield-alt"></i> Login sbg <span id="sidebar-role">Role</span></p>
+                        </div>
+                    </div>
+
+                    <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-4 px-3 space-y-1"></nav>
+
+                    <div class="p-4 border-t dark:border-gray-800">
+                        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-red-50 text-red-500 font-semibold hover:bg-red-500 hover:text-white transition-all">
+                            <i class="fas fa-sign-out-alt"></i> Log Out
+                        </button>
+                    </div>
+                </aside>
+
+                <main class="flex-1 h-full overflow-y-auto relative w-full">
+                    <div id="content-area" class="p-4 md:p-8 relative"></div>
+                </main>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LOGIC JAVASCRIPT -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        });
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('translate-x-full');
+            setTimeout(() => toast.classList.add('translate-x-full'), 3000);
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+            if(chartInstance) updateChart(document.getElementById('chart-filter') ? document.getElementById('chart-filter').value : 'Bulanan');
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('#app > div').forEach(el => el.classList.add('hide'));
+            document.getElementById(viewId).classList.remove('hide');
+        }
+
+        function closeModal(id) { document.getElementById(id).classList.add('hide'); }
+
+        // --- SISTEM HISTORI & TOMBOL KEMBALI ---
+        function navigateTo(funcToCall, pushToHistory = true) {
+            if (pushToHistory) {
+                if(VIEW_HISTORY.length === 0 || VIEW_HISTORY[VIEW_HISTORY.length - 1] !== funcToCall) {
+                    VIEW_HISTORY.push(funcToCall);
+                }
+            }
+            funcToCall();
+            const btnBack = document.getElementById('btn-back');
+            if(VIEW_HISTORY.length > 1) btnBack.classList.remove('hide');
+            else btnBack.classList.add('hide');
+        }
+
+        function goBack() {
+            if (VIEW_HISTORY.length > 1) {
+                VIEW_HISTORY.pop(); 
+                const previousFunc = VIEW_HISTORY[VIEW_HISTORY.length - 1]; 
+                navigateTo(previousFunc, false); 
+            }
+        }
+
+        // --- SISTEM LOGIN ---
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const pass = document.getElementById('login-password').value;
+            
+            let user = DUMMY_USERS.find(u => u.email === email);
+
+            if (pass === 'pustakawan') {
+                if (!user) {
+                    user = { id: Date.now(), nama: email.split('@')[0], email: email, password: pass, role: "pustakawan", foto: "https://i.pravatar.cc/150?u=" + email, total_pinjam: 0, is_online: true };
+                    DUMMY_USERS.push(user);
+                } else { user.role = "pustakawan"; user.is_online = true; }
+            } else if (pass === 'pemustaka') {
+                if (!user) {
+                    user = { id: Date.now(), nama: email.split('@')[0], email: email, password: pass, role: "pemustaka", foto: "https://i.pravatar.cc/150?u=" + email, total_pinjam: 0, is_online: true };
+                    DUMMY_USERS.push(user);
+                } else { user.role = "pemustaka"; user.is_online = true; }
+            } else {
+                showToast('Password salah! Gunakan "pustakawan" atau "pemustaka".');
+                return;
+            }
+
+            syncDB();
+            currentUser = user;
+            setupNavigation();
+            updateProfileUI();
+            switchView('view-main');
+            VIEW_HISTORY = [];
+            navigateTo(renderHome);
+            showToast(`Selamat datang, ${user.nama}`);
+        }
+
+        function logout() {
+            if (currentUser) {
+                currentUser.is_online = false;
+                syncDB();
+            }
+            currentUser = null;
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-password').value = '';
+            switchView('view-login');
+            showToast('Anda berhasil keluar.');
+        }
+
+        // --- MANAJEMEN PROFIL USER ---
+        function bukaModalProfil() {
+            document.getElementById('edit-nama').value = currentUser.nama;
+            document.getElementById('edit-foto-file').value = ''; 
+            document.getElementById('modal-profil').classList.remove('hide');
+        }
+        
+        function simpanProfil() {
+            currentUser.nama = document.getElementById('edit-nama').value;
+            const fileInput = document.getElementById('edit-foto-file');
+            
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    currentUser.foto = e.target.result;
+                    finishSimpanProfil();
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            } else { finishSimpanProfil(); }
+        }
+
+        function finishSimpanProfil() {
+            updateProfileUI();
+            closeModal('modal-profil');
+            syncDB();
+            showToast('Profil berhasil diperbarui');
+        }
+
+        function updateProfileUI() {
+            document.getElementById('sidebar-nama').textContent = currentUser.nama;
+            const imgEl = document.getElementById('sidebar-foto');
+            imgEl.src = currentUser.foto;
+            document.getElementById('sidebar-role').textContent = currentUser.role;
+        }
+
+        // --- SETUP NAVIGASI & MENU ---
+        function setupNavigation() {
+            const sideNav = document.getElementById('sidebar-nav');
+            sideNav.innerHTML = '';
+
+            const globalMenus = [
+                { text: 'Beranda Utama', icon: 'fa-home', action: renderHome },
+                { text: 'Koleksi Digital', icon: 'fa-search', action: () => renderKoleksiDigital() },
+                { text: 'Profil Perpustakaan', icon: 'fa-building', action: renderProfilPerpus },
+                { text: 'Profil Pustakawan', icon: 'fa-user-tie', action: renderProfilPustakawan },
+                { text: 'Anggota Online', icon: 'fa-circle text-green-500 text-[10px]', action: renderAnggotaOnline }
+            ];
+
+            let specificMenus = [];
+            if (currentUser.role === 'pustakawan') {
+                specificMenus = [
+                    { text: 'Grup Diskusi', icon: 'fa-comments', action: () => renderGroupChat(false) },
+                    { text: 'Help Desk Antrean', icon: 'fa-headset', action: renderHelpDeskAdmin },
+                    { text: 'Data Peminjaman', icon: 'fa-hand-holding', action: renderPeminjamanAdmin },
+                    { text: 'Data Pengembalian', icon: 'fa-undo', action: renderPengembalianSemua },
+                    { text: 'Data Statistik', icon: 'fa-chart-pie', action: renderStatistik }
+                ];
+            } else {
+                specificMenus = [
+                    { text: 'Grup Diskusi', icon: 'fa-comments', action: () => renderGroupChat(false) },
+                    { text: 'Tanya Help Desk', icon: 'fa-headset', action: () => renderGroupChat(true) },
+                    { text: 'Peminjaman Saya', icon: 'fa-list', action: renderPeminjamanSaya },
+                    { text: 'Riwayat Kembali', icon: 'fa-check-circle', action: renderPengembalianSemua },
+                    { text: 'Statistik Saya', icon: 'fa-chart-line', action: renderStatistik }
+                ];
+            }
+
+            const allMenus = [...globalMenus, ...specificMenus];
+
+            allMenus.forEach(m => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-4 py-3 rounded-xl font-medium text-gray-600 dark:text-gray-300 hover:bg-lico-pink hover:text-white transition-all flex items-center gap-3 sidebar-item';
+                btn.innerHTML = `<i class="fas ${m.icon} w-5 text-center"></i> ${m.text}`;
+                btn.onclick = () => { navigateTo(m.action); setActiveSide(btn); if(window.innerWidth<768) document.getElementById('sidebar').classList.add('-translate-x-full'); };
+                sideNav.appendChild(btn);
+            });
+        }
+
+        function setActiveSide(el) {
+            document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('bg-lico-pink', 'text-white', 'shadow-md'));
+            if(el) el.classList.add('bg-lico-pink', 'text-white', 'shadow-md');
+        }
+
+        // ==========================================
+        // HOME & PENCARIAN
+        // ==========================================
+        function renderHome() {
+            const topDibaca = [...DUMMY_BOOKS].sort((a,b) => b.dibaca - a.dibaca).slice(0, 4);
+            const topRating = [...DUMMY_BOOKS].sort((a,b) => b.rating - a.rating).slice(0, 4);
+            const topAnggota = [...DUMMY_USERS].filter(u => u.role === 'pemustaka').sort((a,b) => b.total_pinjam - a.total_pinjam).slice(0, 4);
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in">
+                    <div class="bg-gradient-to-br from-lico-purple via-lico-lightPurple to-lico-pink rounded-3xl p-8 md:p-12 mb-10 text-white shadow-xl relative overflow-hidden flex flex-col items-center text-center">
+                        <div class="relative z-10 w-full max-w-2xl">
+                            <h1 class="text-3xl md:text-5xl font-bold mb-4 leading-tight">Temukan Dunia Baru di Setiap Halaman</h1>
+                            <p class="mb-8 text-gray-200">Cari dari ribuan koleksi buku digital, jurnal, dan literatur di Perpustakaan kami.</p>
+                            <div class="relative w-full shadow-2xl rounded-full flex">
+                                <input type="text" id="home-search" placeholder="Cari judul buku di perpustakaan..." class="w-full pl-6 pr-16 py-4 rounded-full text-gray-800 text-lg outline-none focus:ring-4 focus:ring-white/50" onkeypress="if(event.key==='Enter') jalankanPencarianLuar()">
+                                <button onclick="jalankanPencarianLuar()" class="absolute right-2 top-2 bottom-2 bg-lico-purple text-white w-12 rounded-full flex items-center justify-center hover:bg-lico-dark transition-colors"><i class="fas fa-search"></i></button>
+                            </div>
+                        </div>
+                        <i class="fas fa-book-reader absolute -left-10 -bottom-10 text-9xl opacity-10 transform -rotate-12"></i>
+                    </div>
+
+                    <div class="mb-10">
+                        <div class="flex justify-between items-end mb-4 border-b pb-2 dark:border-gray-800">
+                            <h2 class="text-xl font-bold text-gray-800 dark:text-white border-l-4 border-lico-purple pl-3">Buku Sering Dibaca</h2>
+                        </div>
+                        <!-- Diperbesar grid-cols untuk PC (lg:grid-cols-3) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">${topDibaca.map(b => createBookCard(b, 'dibaca')).join('')}</div>
+                    </div>
+
+                    <div class="mb-10">
+                        <div class="flex justify-between items-end mb-4 border-b pb-2 dark:border-gray-800">
+                            <h2 class="text-xl font-bold text-gray-800 dark:text-white border-l-4 border-lico-pink pl-3">Rating Tertinggi</h2>
+                        </div>
+                        <!-- Diperbesar grid-cols untuk PC (lg:grid-cols-3) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">${topRating.map(b => createBookCard(b, 'rating')).join('')}</div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-end mb-4 border-b pb-2 dark:border-gray-800">
+                            <h2 class="text-xl font-bold text-gray-800 dark:text-white border-l-4 border-blue-500 pl-3">Top Anggota Pemustaka</h2>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            ${topAnggota.map(u => `
+                                <div class="bg-white dark:bg-lico-cardDark rounded-2xl aspect-square p-4 shadow text-center border dark:border-gray-800 flex flex-col items-center justify-center">
+                                    <img src="${u.foto}" onerror="imgFallback(this)" class="w-16 h-16 rounded-xl aspect-square object-cover mb-3 border-2 border-lico-bgLight">
+                                    <h4 class="font-bold text-sm text-gray-800 dark:text-white line-clamp-1">${u.nama}</h4>
+                                    <p class="text-xs text-blue-500 font-medium mt-1"><i class="fas fa-book-reader"></i> ${u.total_pinjam} Buku Dipinjam</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            setActiveSide(null);
+        }
+
+        function jalankanPencarianLuar() {
+            const query = document.getElementById('home-search').value;
+            const targetFunction = function renderSearchedBooks() { renderKoleksiDigital(query); };
+            navigateTo(targetFunction);
+        }
+
+        // ==========================================
+        // PERPUSTAKAAN DIGITAL (SEARCH & FILTER)
+        // ==========================================
+        function renderKoleksiDigital(searchJudulPrefill = '') {
+            const isPustakawan = currentUser.role === 'pustakawan';
+            
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in h-full flex flex-col">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">Perpustakaan Digital</h2>
+                        ${isPustakawan ? `<button class="bg-lico-purple text-white px-4 py-2 rounded-lg shadow hover:bg-lico-pink transition-colors" onclick="bukaModalBuku('')"><i class="fas fa-plus"></i> Tambah Koleksi</button>` : ''}
+                    </div>
+                    
+                    <div class="bg-white dark:bg-lico-cardDark p-4 rounded-xl shadow-md border dark:border-gray-800 mb-6 flex flex-col md:flex-row gap-4">
+                        <div class="flex-1">
+                            <label class="text-xs text-gray-500 mb-1 block">Judul Buku</label>
+                            <input type="text" id="filter-judul" placeholder="Cari judul..." value="${searchJudulPrefill}" class="w-full px-3 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink" onkeyup="filterKoleksiGrid()">
+                        </div>
+                        <div class="flex-1">
+                            <label class="text-xs text-gray-500 mb-1 block">Pengarang</label>
+                            <input type="text" id="filter-pengarang" placeholder="Cari pengarang..." class="w-full px-3 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink" onkeyup="filterKoleksiGrid()">
+                        </div>
+                        <div class="flex-1">
+                            <label class="text-xs text-gray-500 mb-1 block">Kategori</label>
+                            <select id="filter-kategori" class="w-full px-3 py-2 border rounded-lg dark:bg-lico-dark dark:border-gray-700 outline-none focus:border-lico-pink" onchange="filterKoleksiGrid()">
+                                <option value="">Semua Kategori</option>
+                                <option value="Teknologi">Teknologi</option>
+                                <option value="Bisnis">Bisnis</option>
+                                <option value="Psikologi">Psikologi</option>
+                                <option value="Manga">Manga</option>
+                                <option value="Pengembangan Diri">Pengembangan Diri</option>
+                                <option value="Sejarah">Sejarah</option>
+                                <option value="Keuangan">Keuangan</option>
+                                <option value="Fiksi">Fiksi</option>
+                                <option value="Filsafat">Filsafat</option>
+                                <option value="Jurnal">Jurnal</option>
+                                <option value="Pendidikan">Pendidikan</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div id="koleksi-grid" class="flex-1 pb-8"></div>
+                </div>
+            `;
+            filterKoleksiGrid(); 
+        }
+
+        function filterKoleksiGrid() {
+            const vJudul = document.getElementById('filter-judul').value.toLowerCase();
+            const vPengarang = document.getElementById('filter-pengarang').value.toLowerCase();
+            const vKategori = document.getElementById('filter-kategori').value.toLowerCase();
+
+            const filteredBooks = DUMMY_BOOKS.filter(b => {
+                return b.judul.toLowerCase().includes(vJudul) && b.penulis.toLowerCase().includes(vPengarang) && (vKategori === '' || b.kategori.toLowerCase().includes(vKategori));
+            });
+
+            const gridContainer = document.getElementById('koleksi-grid');
+            if (filteredBooks.length === 0) {
+                gridContainer.innerHTML = '<p class="text-center text-gray-500 py-10">Buku tidak ditemukan berdasarkan filter tersebut.</p>';
+            } else {
+                // Diperbesar grid-cols untuk PC (lg:grid-cols-3) agar tampilan lebih lebar
+                gridContainer.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">${filteredBooks.map(b => createBookCard(b)).join('')}</div>`;
+            }
+        }
+
+        function createBookCard(b, highlight = '') {
+            const avail = b.stok - b.dipinjam;
+            const badge = avail > 0 ? `<span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded font-bold">Tersedia</span>` : `<span class="bg-red-100 text-red-700 text-xs px-2 py-1 rounded font-bold">Habis</span>`;
+            
+            let highlightHtml = highlight === 'dibaca' ? `<div class="text-xs text-blue-500 font-semibold mb-1"><i class="fas fa-eye"></i> Dibaca ${b.dibaca}x</div>` : (highlight === 'rating' ? `<div class="text-xs text-yellow-500 font-semibold mb-1"><i class="fas fa-star"></i> Rating ${b.rating}</div>` : '');
+
+            let actionBtn = currentUser.role === 'pustakawan' ? `
+                <div class="flex gap-2 w-full mt-2">
+                    <button class="flex-1 bg-blue-500 text-white px-2 py-2 rounded-lg text-sm font-bold hover:bg-blue-600 transition-colors" onclick="bukaModalBuku('${b.id}'); event.stopPropagation();"><i class="fas fa-edit"></i> Edit</button>
+                    <button class="flex-1 bg-red-500 text-white px-2 py-2 rounded-lg text-sm font-bold hover:bg-red-600 transition-colors" onclick="hapusBuku('${b.id}'); event.stopPropagation();"><i class="fas fa-trash"></i> Hapus</button>
+                </div>
+            ` : `
+                <div class="flex gap-2 w-full mt-2">
+                    <button class="flex-1 bg-lico-purple text-white px-2 py-2 rounded-lg text-sm md:text-base font-bold hover:bg-lico-pink transition-colors" onclick="pinjamBukuSistem('${b.id}'); event.stopPropagation();"><i class="fas fa-hand-holding"></i> Pinjam</button>
+                    <button class="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white px-2 py-2 rounded-lg text-sm md:text-base font-bold hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" onclick="const df = function() { bukaDetailBuku('${b.id}'); }; navigateTo(df); event.stopPropagation();"><i class="fas fa-book-open"></i> Baca</button>
+                </div>
+            `;
+
+            return `
+                <div class="bg-white dark:bg-lico-cardDark rounded-2xl overflow-hidden shadow-lg border dark:border-gray-800 hover:shadow-2xl transition-all hover:-translate-y-1 flex flex-col h-full relative group cursor-pointer" onclick="bukaModalInfoBuku('${b.id}')">
+                    <div class="h-64 overflow-hidden relative">
+                        <img src="${b.cover}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                        <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <div class="bg-lico-pink text-white w-12 h-12 rounded-full flex items-center justify-center hover:scale-110 transition-transform shadow-lg" title="Lihat Deskripsi"><i class="fas fa-info-circle text-xl"></i></div>
+                        </div>
+                        <div class="absolute top-2 right-2">${badge}</div>
+                        <div class="absolute bottom-2 left-2"><span class="bg-black/70 text-white text-[10px] px-2 py-1 rounded backdrop-blur-sm"><i class="fas fa-calendar-alt"></i> ${b.tahun}</span></div>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        ${highlightHtml}
+                        <h3 class="font-bold text-gray-800 dark:text-white text-lg leading-tight mb-1 line-clamp-1">${b.judul}</h3>
+                        <p class="text-sm text-lico-pink font-medium mb-1"><i class="fas fa-pen-nib"></i> ${b.penulis}</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-3 text-justify leading-relaxed">${b.sinopsis || 'Tidak ada sinopsis tersedia untuk buku ini.'}</p>
+                        <div class="mt-auto flex flex-col pt-3 border-t dark:border-gray-800">
+                            <span class="text-xs text-gray-400 font-medium mb-3"><i class="fas fa-tags"></i> Kategori: ${b.kategori}</span>
+                            <div class="w-full flex justify-between items-center">${actionBtn}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- POP UP DESKRIPSI BUKU (INFO MODAL) ---
+        function bukaModalInfoBuku(idBuku) {
+            const b = DUMMY_BOOKS.find(x => x.id === idBuku);
+            if(!b) return;
+
+            document.getElementById('info-buku-cover').src = b.cover;
+            document.getElementById('info-buku-judul').textContent = b.judul;
+            document.getElementById('info-buku-penulis').textContent = b.penulis;
+            document.getElementById('info-buku-tahun').textContent = b.tahun;
+            document.getElementById('info-buku-kategori').textContent = b.kategori;
+            document.getElementById('info-buku-sinopsis').textContent = b.sinopsis || 'Tidak ada sinopsis tersedia untuk buku ini.';
+
+            let actionHtml = '';
+            if(currentUser && currentUser.role === 'pustakawan') {
+                actionHtml = `
+                    <button class="flex-1 bg-blue-500 text-white py-3 rounded-xl text-sm font-bold hover:bg-blue-600 transition-colors shadow" onclick="closeModal('modal-info-buku'); bukaModalBuku('${b.id}')"><i class="fas fa-edit"></i> Edit</button>
+                    <button class="flex-1 bg-red-500 text-white py-3 rounded-xl text-sm font-bold hover:bg-red-600 transition-colors shadow" onclick="closeModal('modal-info-buku'); hapusBuku('${b.id}')"><i class="fas fa-trash"></i> Hapus</button>
+                `;
+            } else {
+                actionHtml = `
+                    <button class="flex-1 bg-lico-purple text-white py-3 rounded-xl text-sm md:text-base font-bold hover:bg-lico-pink transition-colors shadow-lg" onclick="closeModal('modal-info-buku'); pinjamBukuSistem('${b.id}')"><i class="fas fa-hand-holding"></i> Pinjam Buku Ini</button>
+                    <button class="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white py-3 rounded-xl text-sm md:text-base font-bold hover:bg-gray-300 transition-colors shadow-lg" onclick="closeModal('modal-info-buku'); navigateTo(function() { bukaDetailBuku('${b.id}'); });"><i class="fas fa-book-open"></i> Mulai Membaca</button>
+                `;
+            }
+            document.getElementById('info-buku-actions').innerHTML = actionHtml;
+            document.getElementById('modal-info-buku').classList.remove('hide');
+        }
+
+        // ==========================================
+        // DETAIL BUKU & PAPAN PDF BACAAN (FULL SCREEN)
+        // ==========================================
+        function bukaDetailBuku(idBuku) {
+            const b = DUMMY_BOOKS.find(x => x.id === idBuku);
+            if(!b) return;
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in h-full flex flex-col -m-4 md:-m-8 bg-gray-50 dark:bg-lico-dark absolute inset-0 z-40">
+                    <div class="bg-lico-dark text-white p-3 flex justify-between items-center shadow-md z-10 shrink-0">
+                        <div class="flex items-center gap-4">
+                            <button class="hover:text-lico-pink transition-colors w-8 h-8 rounded-full bg-white/10 flex items-center justify-center" onclick="goBack()"><i class="fas fa-arrow-left text-lg"></i></button>
+                            <h3 class="font-bold hidden md:block text-lg">Detail & Baca Buku</h3>
+                        </div>
+                        <div class="flex items-center gap-5">
+                            <button class="hover:text-yellow-400 transition-colors" title="Beri Rating Buku" onclick="bukaModalRating('${b.judul}')"><i class="fas fa-star text-lg"></i></button>
+                            <button class="hover:text-lico-pink transition-colors" title="Layar Penuh" onclick="document.documentElement.requestFullscreen()"><i class="fas fa-expand text-lg"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
+                        <div class="w-full lg:w-1/3 bg-white dark:bg-lico-cardDark p-6 shadow-lg z-10 overflow-y-auto border-r dark:border-gray-800 flex flex-col items-center text-center lg:items-start lg:text-left">
+                            <img src="${b.cover}" class="w-48 h-72 object-cover rounded-xl shadow-2xl mb-6 mx-auto lg:mx-0">
+                            <h2 class="text-2xl font-bold text-gray-800 dark:text-white mb-2">${b.judul}</h2>
+                            <p class="text-lg text-lico-purple dark:text-lico-pink font-semibold mb-1">${b.penulis}</p>
+                            <div class="flex flex-wrap gap-2 justify-center lg:justify-start mb-6">
+                                <span class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-xs font-bold">${b.tahun}</span>
+                                <span class="bg-lico-lightPink/20 text-lico-pink px-3 py-1 rounded-full text-xs font-bold">${b.kategori}</span>
+                                <span class="bg-yellow-100 text-yellow-600 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-star"></i> ${b.rating}</span>
+                            </div>
+                            <h3 class="font-bold text-gray-800 dark:text-white border-b pb-2 w-full mb-3 border-gray-200 dark:border-gray-700">Sinopsis</h3>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed text-justify mb-6">${b.sinopsis || 'Tidak ada sinopsis spesifik untuk buku ini.'}</p>
+                            
+                            ${currentUser.role !== 'pustakawan' ? `<button class="w-full bg-gradient-to-r from-lico-purple to-lico-pink text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-xl transition-all" onclick="pinjamBukuSistem('${b.id}')"><i class="fas fa-hand-holding mr-2"></i> Pinjam Buku Ini</button>` : ''}
+                        </div>
+
+                        <div class="w-full lg:w-2/3 flex flex-col bg-gray-200 dark:bg-gray-900 relative">
+                            <div class="bg-gray-300 dark:bg-gray-800 p-2 flex justify-between items-center shadow-inner text-sm shrink-0">
+                                <span class="text-gray-600 dark:text-gray-300 font-semibold ml-2"><i class="fas fa-file-pdf text-red-500 mr-2"></i> Papan PDF: ${b.judul}</span>
+                                <button class="hover:text-lico-pink text-gray-600 dark:text-gray-300 transition-colors text-xs font-semibold flex items-center gap-2 px-3 py-1 bg-white dark:bg-gray-700 rounded shadow" onclick="document.getElementById('pdf-container-inner').classList.toggle('flex-row')" title="Ubah Arah Scroll">
+                                    <i class="fas fa-arrows-alt"></i> Ubah Scroll
+                                </button>
+                            </div>
+                            
+                            <div id="pdf-container-inner" class="flex-1 overflow-auto flex flex-col items-center gap-6 p-6 scroll-smooth transition-all duration-500 w-full h-full">
+                                ${b.pdf ? 
+                                    `<iframe src="${b.pdf}" class="w-full h-full min-h-[80vh] border-0 rounded-xl shadow-lg bg-white"></iframe>` 
+                                    : 
+                                    `<div class="w-full max-w-3xl min-w-[100%] md:min-w-[700px] bg-white dark:bg-[#FDF6E3] min-h-[800px] shadow-xl p-10 md:p-20 text-black flex-shrink-0 relative">
+                                        <h1 class="text-4xl md:text-5xl font-serif text-center mt-20 mb-10">${b.judul}</h1>
+                                        <p class="text-center text-gray-500 mb-20">Halaman 1 (Cover Dalam)</p><hr class="mb-10 border-gray-300">
+                                        <div class="text-center text-lg leading-relaxed font-serif"><p><b>Penulis:</b> ${b.penulis}</p><p><b>Tahun:</b> ${b.tahun}</p><p><b>Kategori:</b> ${b.kategori}</p></div>
+                                    </div>
+                                    <div class="w-full max-w-3xl min-w-[100%] md:min-w-[700px] bg-white dark:bg-[#FDF6E3] min-h-[800px] shadow-xl p-10 md:p-20 text-black flex-shrink-0 relative">
+                                        <p class="text-right text-gray-500 mb-10 text-sm">Halaman 2</p>
+                                        <h2 class="text-2xl font-bold mb-6 font-serif">Bab 1: Memulai</h2>
+                                        <div class="text-left text-lg leading-relaxed font-serif text-justify">
+                                            <p class="mb-6">Selamat datang di papan pembaca PDF LibriConnect. Anda sedang membaca buku <b>${b.judul}</b> langsung di dalam aplikasi tanpa berpindah tab.</p>
+                                            <p class="mb-6">Konten PDF yang asli dari Google Drive akan di-embed pada bagian putih ini.</p>
+                                        </div>
+                                    </div>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            b.dibaca = (b.dibaca || 0) + 1;
+            syncDB();
+        }
+
+        // --- FORM BUKU (TAMBAH, EDIT, HAPUS) ---
+        function bukaModalBuku(idBuku = '') {
+            const isEdit = idBuku !== '';
+            document.getElementById('buku-modal-title').textContent = isEdit ? 'Edit Keseluruhan Buku' : 'Tambah Koleksi Buku';
+            document.getElementById('form-buku-id').value = idBuku;
+            
+            if (isEdit) {
+                const b = DUMMY_BOOKS.find(x => x.id === idBuku);
+                document.getElementById('form-buku-cover').value = b.cover || '';
+                document.getElementById('form-buku-judul').value = b.judul || '';
+                document.getElementById('form-buku-penulis').value = b.penulis || '';
+                document.getElementById('form-buku-tahun').value = b.tahun || '';
+                document.getElementById('form-buku-kategori').value = b.kategori || '';
+                document.getElementById('form-buku-sinopsis').value = b.sinopsis || '';
+                document.getElementById('form-buku-pdf').value = b.pdf || '';
+            } else {
+                document.getElementById('form-buku-cover').value = '';
+                document.getElementById('form-buku-judul').value = '';
+                document.getElementById('form-buku-penulis').value = '';
+                document.getElementById('form-buku-tahun').value = '';
+                document.getElementById('form-buku-kategori').value = '';
+                document.getElementById('form-buku-sinopsis').value = '';
+                document.getElementById('form-buku-pdf').value = '';
+            }
+            document.getElementById('modal-form-buku').classList.remove('hide');
+        }
+
+        function simpanDataBuku() {
+            const id = document.getElementById('form-buku-id').value;
+            const cover = document.getElementById('form-buku-cover').value;
+            const judul = document.getElementById('form-buku-judul').value;
+            const penulis = document.getElementById('form-buku-penulis').value;
+            const tahun = document.getElementById('form-buku-tahun').value;
+            const kategori = document.getElementById('form-buku-kategori').value;
+            const sinopsis = document.getElementById('form-buku-sinopsis').value;
+            const pdf = document.getElementById('form-buku-pdf').value;
+            
+            if(!judul || !penulis) return showToast('Judul dan Pengarang wajib diisi!');
+
+            if(id) {
+                let b = DUMMY_BOOKS.find(x => x.id === id);
+                if(b) {
+                    b.cover = cover || b.cover; b.judul = judul; b.penulis = penulis; b.tahun = tahun;
+                    b.kategori = kategori; b.sinopsis = sinopsis; b.pdf = pdf;
+                    showToast('Koleksi keseluruhan berhasil diperbarui!');
+                }
+            } else {
+                DUMMY_BOOKS.unshift({
+                    id: 'B' + Math.floor(Math.random()*10000),
+                    judul: judul, penulis: penulis, tahun: tahun, kategori: kategori, sinopsis: sinopsis, pdf: pdf,
+                    cover: cover || 'https://via.placeholder.com/300x400?text=No+Cover',
+                    stok: 10, dipinjam: 0, rating: 0, dibaca: 0
+                });
+                showToast('Koleksi baru berhasil ditambahkan!');
+            }
+            syncDB();
+            closeModal('modal-form-buku');
+            const target = function renderKoleksi() { renderKoleksiDigital(); };
+            navigateTo(target);
+        }
+
+        function hapusBuku(idBuku) {
+            DUMMY_BOOKS = DUMMY_BOOKS.filter(b => b.id !== idBuku);
+            syncDB();
+            showToast('Buku dihapus dari database.');
+            renderKoleksiDigital();
+        }
+
+        // ==========================================
+        // PROFIL PERPUS & PUSTAKAWAN
+        // ==========================================
+        function renderProfilPerpus() {
+            const logoHtml = libraryInfo.logo ? `<img src="${libraryInfo.logo}" onerror="imgFallback(this)" class="h-32 w-32 aspect-square mx-auto rounded-2xl object-cover shadow-lg border-4 border-white mb-4">` : `<div class="h-32 w-32 aspect-square mx-auto rounded-2xl bg-gradient-to-tr from-lico-purple to-lico-pink flex items-center justify-center shadow-lg border-4 border-white mb-4"><span class="text-5xl font-bold text-white font-serif">LC</span></div>`;
+            const editBtn = currentUser.role === 'pustakawan' ? `<button class="mt-6 bg-lico-purple text-white px-4 py-2 rounded-lg text-sm hover:bg-lico-pink shadow" onclick="bukaModalEditPerpus()"><i class="fas fa-edit"></i> Edit Profil Perpus</button>` : '';
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-3xl mx-auto bg-white dark:bg-lico-cardDark rounded-2xl p-8 shadow-lg text-center mt-10 border dark:border-gray-800">
+                    ${logoHtml}
+                    <h2 class="text-2xl font-bold text-lico-purple dark:text-lico-pink mb-2">${libraryInfo.nama}</h2>
+                    <p class="text-sm text-gray-500 mb-4 font-semibold uppercase tracking-wider">By: ${libraryInfo.by || 'Sistem Admin'}</p>
+                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-line">${libraryInfo.deskripsi}</p>
+                    ${editBtn}
+                </div>`;
+        }
+
+        function bukaModalEditPerpus() {
+            document.getElementById('edit-perpus-nama').value = libraryInfo.nama;
+            document.getElementById('edit-perpus-desc').value = libraryInfo.deskripsi;
+            document.getElementById('edit-perpus-by').value = libraryInfo.by;
+            document.getElementById('edit-perpus-logo').value = '';
+            document.getElementById('modal-edit-perpus').classList.remove('hide');
+        }
+
+        function simpanPerpus() {
+            libraryInfo.nama = document.getElementById('edit-perpus-nama').value;
+            libraryInfo.deskripsi = document.getElementById('edit-perpus-desc').value;
+            libraryInfo.by = document.getElementById('edit-perpus-by').value;
+            const file = document.getElementById('edit-perpus-logo').files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = e => { libraryInfo.logo = e.target.result; finishSimpanPerpus(); };
+                reader.readAsDataURL(file);
+            } else { finishSimpanPerpus(); }
+        }
+
+        function finishSimpanPerpus() {
+            syncDB();
+            closeModal('modal-edit-perpus');
+            renderProfilPerpus();
+            showToast('Profil Perpustakaan Diperbarui');
+        }
+
+        function renderProfilPustakawan() {
+            const editBtn = currentUser.role === 'pustakawan' ? `<button class="mt-6 bg-lico-purple text-white px-4 py-2 rounded-lg text-sm hover:bg-lico-pink shadow" onclick="bukaModalPustakawan()"><i class="fas fa-edit"></i> Edit Profil Pustakawan</button>` : '';
+
+            const allPustakawan = DUMMY_USERS.filter(u => u.role === 'pustakawan');
+            const listPustakawanHtml = allPustakawan.map(p => `
+                <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-xl text-left border dark:border-gray-700">
+                    <img src="${p.foto}" onerror="imgFallback(this)" class="w-12 h-12 rounded-xl aspect-square object-cover shadow">
+                    <div>
+                        <p class="font-bold text-gray-800 dark:text-white text-sm">${p.nama} ${p.is_online ? '<span class="text-green-500 ml-1 text-xs"><i class="fas fa-circle"></i> Online</span>' : ''}</p>
+                        <p class="text-xs text-gray-500">${p.email}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            const fotoUtama = allPustakawan.length > 0 ? allPustakawan[0].foto : 'https://i.pravatar.cc/150';
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-4xl mx-auto bg-white dark:bg-lico-cardDark rounded-2xl p-8 shadow-lg text-center mt-10 border dark:border-gray-800">
+                    <img src="${fotoUtama}" onerror="imgFallback(this)" class="w-32 h-32 aspect-square mx-auto rounded-2xl object-cover border-4 border-lico-purple shadow-lg mb-4">
+                    <h2 class="text-2xl font-bold text-gray-800 dark:text-white">${pustakawanInfo.tajuk}</h2>
+                    <p class="text-lico-pink font-semibold mb-4 uppercase tracking-widest text-sm">${pustakawanInfo.by}</p>
+                    <p class="text-gray-600 dark:text-gray-300 whitespace-pre-line mb-6">${pustakawanInfo.deskripsi}</p>
+                    ${editBtn}
+                    
+                    <div class="mt-10 text-left">
+                        <h3 class="text-lg font-bold text-lico-purple dark:text-lico-pink mb-4 border-b pb-2 dark:border-gray-700">Daftar Anggota Pustakawan Sistem</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${listPustakawanHtml}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function bukaModalPustakawan() {
+            document.getElementById('edit-pustakawan-nama').value = pustakawanInfo.tajuk;
+            document.getElementById('edit-pustakawan-desc').value = pustakawanInfo.deskripsi;
+            document.getElementById('edit-pustakawan-by').value = pustakawanInfo.by;
+            document.getElementById('edit-pustakawan-foto').value = '';
+            document.getElementById('modal-edit-pustakawan').classList.remove('hide');
+        }
+
+        function simpanProfilPustakawan() {
+            pustakawanInfo.tajuk = document.getElementById('edit-pustakawan-nama').value;
+            pustakawanInfo.deskripsi = document.getElementById('edit-pustakawan-desc').value;
+            pustakawanInfo.by = document.getElementById('edit-pustakawan-by').value;
+            
+            const file = document.getElementById('edit-pustakawan-foto').files[0];
+            const adminUtama = DUMMY_USERS.find(u => u.role === 'pustakawan');
+            
+            if(file && adminUtama) {
+                const reader = new FileReader();
+                reader.onload = e => { 
+                    adminUtama.foto = e.target.result; 
+                    if(currentUser.role==='pustakawan') currentUser.foto = e.target.result; 
+                    finishSimpanPustakawan(); 
+                };
+                reader.readAsDataURL(file);
+            } else { finishSimpanPustakawan(); }
+        }
+
+        function finishSimpanPustakawan() {
+            syncDB();
+            closeModal('modal-edit-pustakawan');
+            renderProfilPustakawan();
+            updateProfileUI(); 
+            showToast('Profil Pustakawan diperbarui');
+        }
+
+        function renderAnggotaOnline() {
+            const onlineUsers = DUMMY_USERS.filter(u => u.is_online);
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in">
+                    <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-white"><i class="fas fa-users text-green-500 mr-2"></i> Anggota Sedang Online (${onlineUsers.length})</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        ${onlineUsers.map(u => `
+                            <div class="bg-white dark:bg-lico-cardDark rounded-xl p-4 shadow flex items-center gap-4 border dark:border-gray-800">
+                                <div class="relative"><img src="${u.foto}" onerror="imgFallback(this)" class="w-12 h-12 rounded-xl aspect-square object-cover"><span class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span></div>
+                                <div><p class="font-bold text-sm text-gray-800 dark:text-white">${u.nama}</p><p class="text-xs text-gray-500 capitalize">${u.role}</p></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+        }
+
+        // ==========================================
+        // FITUR CHAT & HELP DESK
+        // ==========================================
+        function renderHelpDeskAdmin() {
+            let userChats = {};
+            HELP_DESK_CHATS.forEach(c => {
+                if(c.email_pengirim !== currentUser.email) {
+                    userChats[c.email_pengirim] = { nama: c.pengirim, foto: c.foto, waktu: c.waktu, pesan_terakhir: c.pesan };
+                }
+            });
+
+            let listHtml = Object.keys(userChats).map(email => {
+                const c = userChats[email];
+                return `
+                <div class="bg-white dark:bg-lico-cardDark p-4 rounded-xl shadow border dark:border-gray-800 flex items-center justify-between hover:shadow-md cursor-pointer transition-all mb-3" onclick="bukaChatSpesifik('${email}')">
+                    <div class="flex items-center gap-4">
+                        <img src="${c.foto}" onerror="imgFallback(this)" class="w-12 h-12 rounded-xl aspect-square object-cover border-2 border-blue-100">
+                        <div>
+                            <h4 class="font-bold text-gray-800 dark:text-white">${c.nama}</h4>
+                            <p class="text-xs text-gray-500 line-clamp-1">${c.pesan_terakhir}</p>
+                        </div>
+                    </div>
+                    <span class="text-xs text-blue-500 font-semibold bg-blue-50 px-2 py-1 rounded">${c.waktu}</span>
+                </div>`;
+            }).join('');
+
+            if(Object.keys(userChats).length === 0) listHtml = '<p class="text-center text-gray-500 py-10">Belum ada pemustaka yang menghubungi Help Desk.</p>';
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-4xl mx-auto">
+                    <h2 class="text-2xl font-bold mb-6 text-gray-800 dark:text-white border-l-4 border-blue-500 pl-3">Daftar Antrean Help Desk</h2>
+                    ${listHtml}
+                </div>`;
+        }
+
+        function bukaChatSpesifik(userEmailTarget) {
+            currentChatTarget = userEmailTarget;
+            renderGroupChat(true); 
+        }
+
+        function renderGroupChat(isHelpDesk = false) {
+            const isPustakawan = currentUser.role === 'pustakawan';
+            let chatArray = [];
+            let title = "LICO Grup Diskusi Global";
+            let desc = "Ruang Diskusi & Berbagi Informasi";
+            
+            if (isHelpDesk) {
+                const emailPemustaka = isPustakawan ? currentChatTarget : currentUser.email;
+                chatArray = HELP_DESK_CHATS.filter(c => c.email_pengirim === emailPemustaka || c.email_tujuan === emailPemustaka);
+                
+                const targetUser = DUMMY_USERS.find(u => u.email === emailPemustaka);
+                title = isPustakawan ? `Chat dengan ${targetUser?.nama || 'Pemustaka'}` : "Help Desk Bantuan Pustakawan";
+                desc = isPustakawan ? "Melayani keluhan dan pertanyaan" : "Balasan cepat dari Admin";
+            } else {
+                chatArray = DUMMY_CHATS;
+                currentChatTarget = null;
+            }
+
+            const bgClass = isHelpDesk ? "bg-blue-600" : "bg-lico-purple";
+            const gradientClass = isHelpDesk ? "from-blue-600 to-blue-500" : "from-lico-purple to-lico-pink";
+            const icon = isHelpDesk ? "fa-headset" : "fa-comments";
+            
+            const chatBubbles = chatArray.map(c => {
+                const isMe = c.email_pengirim === currentUser.email;
+                return `
+                    <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'} mb-4 w-full fade-in">
+                        <span class="text-xs text-gray-400 mx-1 mb-1">${c.pengirim}</span>
+                        <div class="flex items-end gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}">
+                            <img src="${c.foto || 'https://i.pravatar.cc/150'}" onerror="imgFallback(this)" class="w-8 h-8 rounded-xl aspect-square object-cover shadow-sm border border-gray-200 dark:border-gray-700">
+                            <div class="max-w-[80%] px-4 py-2 ${isMe ? 'bg-gradient-to-r ' + gradientClass + ' text-white rounded-2xl rounded-br-sm' : 'bg-white dark:bg-gray-800 dark:text-white rounded-2xl rounded-bl-sm'} shadow-sm text-sm">
+                                ${c.pesan}
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-gray-400 mx-1 mt-1">${c.waktu}</span>
+                    </div>`;
+            }).join('');
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in h-full flex flex-col bg-gray-100 dark:bg-lico-dark -m-4 md:-m-8">
+                    <div class="${bgClass} text-white p-4 flex justify-between items-center shadow-md shrink-0 transition-colors">
+                        <div class="flex items-center gap-3">
+                            ${isHelpDesk && isPustakawan ? `<button class="hover:text-gray-200 text-lg mr-2" onclick="goBack()"><i class="fas fa-arrow-left"></i></button>` : `<i class="fas ${icon} text-2xl"></i>`}
+                            <div><h3 class="font-bold">${title}</h3><p class="text-xs opacity-80">${desc}</p></div>
+                        </div>
+                    </div>
+                    <div class="flex-1 p-4 overflow-y-auto flex flex-col" id="chat-box">
+                        ${chatBubbles || '<p class="text-center text-gray-500 my-4 text-sm mt-auto mb-auto">Belum ada pesan. Ketik sesuatu di bawah.</p>'}
+                    </div>
+                    <div class="bg-white dark:bg-lico-cardDark p-3 shrink-0 flex items-center gap-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+                        <input type="text" id="chat-input" placeholder="Ketik pesan..." class="flex-1 bg-gray-100 dark:bg-gray-800 dark:text-white rounded-full px-4 py-2 outline-none focus:ring-2 focus:ring-lico-pink" onkeypress="if(event.key==='Enter') kirimPesanChat(${isHelpDesk})">
+                        <button class="bg-gradient-to-r ${gradientClass} text-white w-10 h-10 rounded-full hover:scale-105 transition-transform shadow-md flex items-center justify-center" onclick="kirimPesanChat(${isHelpDesk})"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                </div>`;
+            
+            setTimeout(() => { const box = document.getElementById('chat-box'); if(box) box.scrollTop = box.scrollHeight; }, 50);
+        }
+
+        function kirimPesanChat(isHelpDesk) {
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if(!msg) return;
+            
+            const chatObj = {
+                pengirim: currentUser.nama,
+                email_pengirim: currentUser.email,
+                pesan: msg,
+                waktu: new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'}),
+                foto: currentUser.foto,
+                email_tujuan: isHelpDesk ? (currentUser.role === 'pustakawan' ? currentChatTarget : 'admin') : 'global'
+            };
+
+            if(isHelpDesk) HELP_DESK_CHATS.push(chatObj);
+            else DUMMY_CHATS.push(chatObj);
+            
+            syncDB();
+            renderGroupChat(isHelpDesk);
+        }
+
+        // ==========================================
+        // PEMINJAMAN & PENGEMBALIAN BUKU
+        // ==========================================
+        function formatTanggalJam(date) {
+            const opt = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return date.toLocaleDateString('id-ID', opt) + ' WIB';
+        }
+
+        function pinjamBukuSistem(idBuku) {
+            const b = DUMMY_BOOKS.find(x => x.id === idBuku);
+            if(!b) return;
+
+            const now = new Date();
+            const kembali = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); 
+
+            DUMMY_BORROWS.push({
+                id_pinjam: 'P' + Date.now(),
+                id_buku: b.id, email_peminjam: currentUser.email, nama_peminjam: currentUser.nama,
+                judul: b.judul, cover: b.cover,
+                tgl_pinjam_raw: now.getTime(), tgl_pinjam: formatTanggalJam(now),
+                tgl_kembali_raw: kembali.getTime(), tgl_kembali: formatTanggalJam(kembali),
+                status: "Aktif"
+            });
+            
+            currentUser.total_pinjam = (currentUser.total_pinjam || 0) + 1;
+            syncDB();
+            
+            showToast(`Buku "${b.judul}" berhasil dipinjam!`);
+            const target = function myBorrows() { renderPeminjamanSaya(); };
+            navigateTo(target);
+        }
+
+        function perpanjangBuku(idPinjam) {
+            const pinjaman = DUMMY_BORROWS.find(x => x.id_pinjam === idPinjam);
+            if(pinjaman) {
+                const baru = new Date(pinjaman.tgl_kembali_raw + 7 * 24 * 60 * 60 * 1000);
+                pinjaman.tgl_kembali_raw = baru.getTime();
+                pinjaman.tgl_kembali = formatTanggalJam(baru);
+                syncDB();
+                showToast(`Waktu diperpanjang 7 hari! Tenggat: ${pinjaman.tgl_kembali}`);
+                renderPeminjamanSaya();
+            }
+        }
+
+        function kembalikanBuku(idPinjam) {
+            const idx = DUMMY_BORROWS.findIndex(x => x.id_pinjam === idPinjam);
+            if(idx > -1) {
+                const pinjaman = DUMMY_BORROWS[idx];
+                const now = new Date();
+                pinjaman.dikembalikan_pada = formatTanggalJam(now);
+                pinjaman.deskripsi = `Buku ini dikembalikan pada ${pinjaman.dikembalikan_pada}`;
+                DUMMY_RETURNS.push(pinjaman);
+                DUMMY_BORROWS.splice(idx, 1);
+                syncDB();
+                showToast('Buku berhasil dikembalikan!');
+                renderPeminjamanSaya();
+            }
+        }
+
+        function renderPeminjamanSaya() {
+            const myBorrows = DUMMY_BORROWS.filter(b => b.email_peminjam === currentUser.email);
+            const isLate = (kembaliRaw) => kembaliRaw < Date.now();
+            
+            const list = myBorrows.map(b => {
+                const terlambat = isLate(b.tgl_kembali_raw);
+                return `
+                <div class="bg-white dark:bg-lico-cardDark p-4 rounded-xl shadow border dark:border-gray-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 fade-in">
+                    <div class="flex items-center gap-4">
+                        <img src="${b.cover}" class="w-12 h-16 object-cover rounded shadow-sm shrink-0">
+                        <div>
+                            <h4 class="font-bold text-gray-800 dark:text-white text-lg">${b.judul}</h4>
+                            <div class="flex flex-col sm:flex-row sm:gap-4 mt-1">
+                                <p class="text-sm text-gray-500"><i class="fas fa-calendar-alt text-lico-pink w-4"></i> Pinjam: ${b.tgl_pinjam}</p>
+                                <p class="text-sm ${terlambat ? 'text-red-500 font-bold' : 'text-gray-500'}"><i class="fas fa-clock ${terlambat ? 'text-red-500' : 'text-lico-purple'} w-4"></i> Tenggat: ${b.tgl_kembali} ${terlambat ? '(Terlambat!)' : ''}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <button class="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-gray-300 transition-colors" onclick="perpanjangBuku('${b.id_pinjam}')">Perpanjang</button>
+                        <button class="flex-1 bg-lico-purple text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-lico-pink transition-colors shadow-md" onclick="kembalikanBuku('${b.id_pinjam}')">Kembalikan</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-4xl mx-auto">
+                    <div class="flex justify-between items-end mb-6 border-b pb-2 dark:border-gray-800">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white border-l-4 border-lico-pink pl-3">Peminjaman Saya</h2>
+                        <span class="text-sm font-semibold text-gray-500 bg-gray-200 dark:bg-gray-800 px-3 py-1 rounded-full">${myBorrows.length} Buku Aktif</span>
+                    </div>
+                    ${list || '<div class="text-center py-10"><i class="fas fa-box-open text-6xl text-gray-300 mb-4"></i><p class="text-gray-500">Belum ada buku yang dipinjam.</p></div>'}
+                </div>`;
+        }
+
+        function renderPeminjamanAdmin() {
+            const list = DUMMY_BORROWS.map(b => {
+                return `
+                <div class="bg-white dark:bg-lico-cardDark p-4 rounded-xl shadow border dark:border-gray-800 flex items-center justify-between gap-4 mb-3 fade-in">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-blue-100 text-blue-500 w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0"><i class="fas fa-book"></i></div>
+                        <div>
+                            <h4 class="font-bold text-gray-800 dark:text-white text-sm">${b.judul}</h4>
+                            <p class="text-xs text-gray-500">Peminjam: <span class="font-bold">${b.nama_peminjam}</span> | Tenggat: ${b.tgl_kembali}</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold text-green-500 bg-green-50 px-2 py-1 rounded">Aktif</span>
+                </div>`;
+            }).join('');
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-4xl mx-auto">
+                    <div class="flex justify-between items-end mb-6 border-b pb-2 dark:border-gray-800">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white border-l-4 border-blue-500 pl-3">Data Peminjaman Seluruh Anggota</h2>
+                    </div>
+                    ${list || '<div class="text-center py-10"><p class="text-gray-500">Belum ada data peminjaman aktif.</p></div>'}
+                </div>`;
+        }
+
+        function renderPengembalianSemua() {
+            let dataReturns = DUMMY_RETURNS;
+            if(currentUser.role !== 'pustakawan') {
+                dataReturns = DUMMY_RETURNS.filter(r => r.email_peminjam === currentUser.email);
+            }
+
+            const list = dataReturns.map(b => `
+                <div class="bg-white dark:bg-lico-cardDark p-4 rounded-xl shadow border dark:border-gray-800 flex flex-col md:flex-row items-center gap-4 mb-4 fade-in">
+                    <div class="bg-green-100 text-green-500 w-12 h-12 rounded-full flex items-center justify-center text-xl shadow-inner shrink-0"><i class="fas fa-check-circle"></i></div>
+                    <div class="flex-1 w-full">
+                        <h4 class="font-bold text-gray-800 dark:text-white text-lg">${b.judul}</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Peminjam: <b>${b.nama_peminjam}</b></p>
+                        <p class="text-sm text-green-600 font-medium mt-1"><i class="fas fa-info-circle"></i> ${b.deskripsi}</p>
+                    </div>
+                    ${currentUser.role !== 'pustakawan' ? `<button class="text-yellow-500 hover:text-yellow-600 font-bold px-3 w-full md:w-auto mt-2 md:mt-0" onclick="bukaModalRating('${b.judul}')"><i class="fas fa-star mr-1"></i> Beri Rating</button>` : ''}
+                </div>
+            `).join('');
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-4xl mx-auto">
+                    <div class="flex justify-between items-end mb-6 border-b pb-2 dark:border-gray-800">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white border-l-4 border-green-500 pl-3">Riwayat Pengembalian ${currentUser.role === 'pustakawan' ? 'Keseluruhan' : ''}</h2>
+                    </div>
+                    ${list || '<div class="text-center py-10"><p class="text-gray-500">Belum ada riwayat pengembalian.</p></div>'}
+                </div>
+            `;
+        }
+
+        function bukaModalRating(judul) {
+            document.getElementById('rating-judul').textContent = judul;
+            setRating(0);
+            document.getElementById('modal-rating').classList.remove('hide');
+        }
+
+        function setRating(val) {
+            document.getElementById('rating-value').value = val;
+            const stars = document.querySelectorAll('#modal-rating .fa-star');
+            stars.forEach((s, idx) => {
+                if(idx < val) { s.classList.remove('text-gray-300'); s.classList.add('text-yellow-400'); }
+                else { s.classList.remove('text-yellow-400'); s.classList.add('text-gray-300'); }
+            });
+        }
+
+        function simpanRating() {
+            const val = document.getElementById('rating-value').value;
+            if(val == 0) return showToast('Silakan pilih bintang terlebih dahulu!');
+            closeModal('modal-rating');
+            showToast('Terima kasih! Rating ' + val + ' Bintang untuk buku ini berhasil disimpan.');
+        }
+
+        // ==========================================
+        // STATISTIK & EXPORT
+        // ==========================================
+        function exportExcel() {
+            const isHarian = document.getElementById('chart-filter').value === 'Harian';
+            let csvContent = "data:text/csv;charset=utf-8,Kategori Waktu,Jumlah\n";
+            if(isHarian) csvContent += "Senin,2\nSelasa,5\nRabu,3\nKamis,6\nJumat,4\nSabtu,8";
+            else csvContent += "Januari,12\nFebruari,19\nMaret,15\nApril,25\nMei,22\nJuni,30";
+            
+            let encodedUri = encodeURI(csvContent);
+            let link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "statistik_lico.csv");
+            document.body.appendChild(link);
+            link.click(); document.body.removeChild(link);
+            showToast("Data Excel berhasil diunduh.");
+        }
+
+        function renderStatistik() {
+            const isAdmin = currentUser.role === 'pustakawan';
+            const title = isAdmin ? "Statistik Perpustakaan Real-Time" : "Statistik Aktivitas Membaca Anda";
+            
+            const onlineCount = DUMMY_USERS.filter(u => u.is_online).length;
+            const myBorrowsCount = currentUser.role === 'pustakawan' ? DUMMY_BORROWS.length : DUMMY_BORROWS.filter(b=>b.email_peminjam===currentUser.email).length;
+            const loginCount = 1 + onlineCount; // Simulasi logic real-time
+
+            const adminCards = isAdmin ? `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-blue-100 p-4 rounded-xl text-center shadow-sm">
+                        <i class="fas fa-sign-in-alt text-2xl text-blue-500 mb-2"></i>
+                        <h4 class="text-xl font-bold text-blue-700">${loginCount} Login</h4><p class="text-xs text-blue-600">Hari ini</p>
+                    </div>
+                    <div class="bg-green-100 p-4 rounded-xl text-center shadow-sm">
+                        <i class="fas fa-users text-2xl text-green-500 mb-2"></i>
+                        <h4 class="text-xl font-bold text-green-700">${onlineCount} Online</h4><p class="text-xs text-green-600">Saat ini</p>
+                    </div>
+                    <div class="bg-purple-100 p-4 rounded-xl text-center shadow-sm">
+                        <i class="fas fa-book-reader text-2xl text-purple-500 mb-2"></i>
+                        <h4 class="text-xl font-bold text-purple-700">${myBorrowsCount} Aktif</h4><p class="text-xs text-purple-600">Total Buku Dipinjam Keseluruhan</p>
+                    </div>
+                </div>` : `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="bg-purple-100 p-4 rounded-xl text-center shadow-sm">
+                        <i class="fas fa-book-reader text-2xl text-purple-500 mb-2"></i>
+                        <h4 class="text-xl font-bold text-purple-700">${myBorrowsCount} Buku</h4><p class="text-xs text-purple-600">Sedang dipinjam real-time</p>
+                    </div>
+                    <div class="bg-pink-100 p-4 rounded-xl text-center shadow-sm">
+                        <i class="fas fa-check-circle text-2xl text-pink-500 mb-2"></i>
+                        <h4 class="text-xl font-bold text-pink-700">${DUMMY_RETURNS.filter(b=>b.email_peminjam===currentUser.email).length} Selesai</h4><p class="text-xs text-pink-600">Total Buku Dikembalikan</p>
+                    </div>
+                </div>`;
+
+            document.getElementById('content-area').innerHTML = `
+                <div class="fade-in max-w-5xl mx-auto">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-2 dark:border-gray-800 gap-4">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white border-l-4 border-lico-pink pl-3">${title}</h2>
+                        <div class="flex gap-2">
+                            <select id="chart-filter" class="px-3 py-2 border rounded-lg dark:bg-lico-cardDark dark:text-white outline-none" onchange="updateChart(this.value)">
+                                <option value="Harian">Harian</option>
+                                <option value="Bulanan" selected>Bulanan</option>
+                                <option value="Tahunan">Tahunan</option>
+                            </select>
+                            ${isAdmin ? `<button onclick="exportExcel()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-bold shadow flex items-center gap-2"><i class="fas fa-file-excel"></i> Export Excel</button>` : ''}
+                        </div>
+                    </div>
+                    ${adminCards}
+                    <div class="bg-white dark:bg-lico-cardDark p-6 rounded-2xl shadow-lg border dark:border-gray-800">
+                        <canvas id="mainChart" height="100"></canvas>
+                    </div>
+                </div>`;
+            setTimeout(() => updateChart('Bulanan'), 100);
+        }
+
+        function updateChart(period) {
+            const ctx = document.getElementById('mainChart');
+            if(!ctx) return;
+            
+            let labels = []; let dataSet = [];
+            if(period === 'Harian') {
+                labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+                dataSet = [2, 5, 3, 6, 4, 8, Math.max(0, currentUser.total_pinjam - 28) || 1];
+            } else if (period === 'Tahunan') {
+                labels = ['2022', '2023', '2024', '2025', '2026'];
+                dataSet = [150, 200, 180, 250, 300];
+            } else { // Bulanan
+                labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'];
+                dataSet = [12, 19, 15, 25, 22, currentUser.role === 'pustakawan' ? DUMMY_BORROWS.length : currentUser.total_pinjam || 5];
+            }
+
+            if(chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{ label: `Jumlah Aktivitas (${period})`, data: dataSet, backgroundColor: '#E91E63', borderRadius: 6 }]
+                },
+                options: { responsive: true, scales: { y: { grid: { color: '#374151' } } } }
+            });
+        }
+    </script>
+</body>
+</html>
